@@ -7,6 +7,7 @@ from ndbcrealtime import NDBC, Stations
 
 from homeassistant import config_entries
 from homeassistant.helpers import config_entry_flow
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import DOMAIN
 
@@ -30,7 +31,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             observation = {}
 
             try:
-                ndbc = NDBC(station_id=user_input["station_id"])
+                ndbc = NDBC(station_id=user_input["station_id"], session=async_get_clientsession(self.hass))
                 observation = await ndbc.get_data()
                 
             except ValueError as error:
@@ -47,8 +48,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 self._abort_if_unique_id_configured()
                 return self.async_create_entry(title="NDBC - " + observation["location"]["name"], data=user_input)
 
-        stations = Stations()
+        stations = Stations(session=async_get_clientsession(self.hass))
         list = await stations.list()
+        await stations.close()
         stations_list = []
 
         for station_id, station in list.items():
